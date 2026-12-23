@@ -57,7 +57,7 @@ extension BaseItemDto {
             }
         }
 
-        components.append(displayTitle)
+        components.append(numberedDisplayTitle)
 
         if type == .person {
             components.append(subtitle)

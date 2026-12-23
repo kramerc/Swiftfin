@@ -119,7 +119,7 @@ struct BaseItemDtoPosterLabel: View {
             if isTitlePresented || hasSubtitle {
                 VStack(alignment: .leading, spacing: 2) {
                     if isTitlePresented {
-                        Text(item.displayTitle)
+                        Text(item.numberedDisplayTitle)
                             .font(.footnote)
                             .multilineTextAlignment(.leading)
                             .lineLimit(hasSubtitle ? 1 : 2, reservesSpace: true)
