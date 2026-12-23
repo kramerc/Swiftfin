@@ -11,6 +11,8 @@ jobs:
   tvos:
     runs-on: xcode-27
     timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,9 +33,11 @@ jobs:
           python3 ../e2e/setup.py http://127.0.0.1:8096 http://127.0.0.1:8099/tuner.m3u || { tail -50 server.log; exit 1; }
       - name: Build
         run: |
-          xcrun simctl list devices available | grep -i "tv" || true
+          device=$(xcrun simctl list devices available | grep "Apple TV 4K" | grep -v 1080p | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcodebuild -version
           set -o pipefail
-          xcodebuild build-for-testing -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+          xcodebuild build-for-testing -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination "platform=tvOS Simulator,id=$device" \
             -skipMacroValidation -skipPackagePluginValidation -disableAutomaticPackageResolution -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|error " build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Test
@@ -41,7 +45,7 @@ jobs:
           status=0
           for test in testAlways testNone; do
             xcrun simctl shutdown all; xcrun simctl erase all
-            xcodebuild test-without-building -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+            xcodebuild test-without-building -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination "platform=tvOS Simulator,id=$DEVICE" \
               -derivedDataPath dd -resultBundlePath "$test.xcresult" -only-testing "Swiftfin tvOS Screenshots/CaptionTests/$test" 2>&1 | grep -E "error:|passed|failed|Timed" | head -20 || true
             mkdir -p "shots/$test"; xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "shots/$test" || true
           done
