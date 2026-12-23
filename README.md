@@ -21,6 +21,39 @@
   <b>Swiftfin</b> is a modern video client for the <a href="https://github.com/jellyfin/jellyfin">Jellyfin</a> media server.
 </p>
 
+## 🍴 About this fork
+
+This is an unofficial fork of [jellyfin/Swiftfin](https://github.com/jellyfin/Swiftfin). It adds closed captions to live TV. It is based on Swiftfin 1.7.2, and the changes are on the `kekra/1.7.2` branch. The App Store and TestFlight versions linked below do not include them.
+
+Please do not report problems with this fork to the Jellyfin project.
+
+### Changes
+
+- **Captions in the subtitle menu:** a "CC" option is added for live TV with H.264 or MPEG-2 video. It turns on the CEA-608 captions embedded in the broadcast, which the server does not list as subtitles. The option is shown even if a channel has no captions, and only the first caption channel (CC1) is available. It is not offered when casting to a Chromecast.
+- **Subtitle preferences:** captions turn on automatically when the subtitle mode is "Always" and the preferred subtitle language is English or not set, and stay off in every other mode. Changed preferences apply the next time a channel is opened.
+
+### Players
+
+- **mpv (the default):** tested on an Apple TV.
+- **AVPlayer:** not tested. It needs a server that declares the captions in its live streams, such as [kramerc/jellyfin](https://github.com/kramerc/jellyfin). With other servers, "CC" may do nothing.
+
+The iOS app builds, but captions have not been tested there.
+
+### Installing
+
+This fork is not published anywhere, so it has to be built and signed with your own Apple account:
+
+1. Create `XcodeConfig/DevelopmentTeam.xcconfig`, which Git ignores, with your team and an app ID of your own:
+
+   ```
+   DEVELOPMENT_TEAM = <your team ID>
+   PRODUCT_BUNDLE_IDENTIFIER = <your app ID>
+   ```
+
+2. Open `Swiftfin.xcodeproj` in Xcode, select the `Swiftfin tvOS` scheme and your Apple TV, and run it.
+
+With a free Apple account, the app has to be installed again every 7 days.
+
 ## ⚡️ Download
 
 <a href="https://apps.apple.com/us/app/swiftfin/id1604098728">
