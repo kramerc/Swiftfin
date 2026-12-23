@@ -41,17 +41,24 @@ extension BaseItemDto: Displayable {
 
 extension BaseItemDto {
 
-    /// `displayTitle`, preceded by the channel number for live TV channels
-    var numberedDisplayTitle: String {
+    /// The number of a live TV channel, or `nil` if it does not have one
+    var liveTVChannelNumber: String? {
         switch type {
         case .liveTvChannel, .tvChannel:
-            guard let number = channelNumber ?? number, number.isNotEmpty else { return displayTitle }
-
-            return "\(number) \(displayTitle)"
+            [channelNumber, number]
+                .compacted()
+                .first(where: \.isNotEmpty)
 
         default:
-            return displayTitle
+            nil
         }
+    }
+
+    /// `displayTitle`, preceded by the channel number for live TV channels
+    var numberedDisplayTitle: String {
+        [liveTVChannelNumber, displayTitle]
+            .compacted()
+            .joined(separator: " ")
     }
 
     var avMetadata: [AVMetadataItem] {
