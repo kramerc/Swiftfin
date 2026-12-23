@@ -79,9 +79,12 @@ final class MediaProgressReporter {
         info.playSessionID = item.playSessionID
         info.positionTicks = mediaSession?.observedSeconds.ticks
         info.sessionID = item.playSessionID
-        info.subtitleStreamIndex = item.selectedSubtitleStreamIndex ?? -1
+        info.subtitleStreamIndex = MediaStream.serverSubtitleIndex(item.selectedSubtitleStreamIndex) ?? -1
 
-        let report = PlaybackStateReport(info: info, secondarySubtitleStreamIndex: item.selectedSecondarySubtitleStreamIndex ?? -1)
+        let report = PlaybackStateReport(
+            info: info,
+            secondarySubtitleStreamIndex: MediaStream.serverSubtitleIndex(item.selectedSecondarySubtitleStreamIndex) ?? -1
+        )
         enqueue(report.request(isStart: isStart), isProgress: !isStart)
     }
 

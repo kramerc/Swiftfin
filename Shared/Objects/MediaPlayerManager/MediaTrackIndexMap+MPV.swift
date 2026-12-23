@@ -23,7 +23,9 @@ extension MediaTrackIndexMap {
         let externalIndexes = mediaStreams.filter { $0.isExternal == true }.compactMap(\.index)
 
         for (streamType, trackType) in [(MediaStreamType.audio, MPVTrackType.audio), (.subtitle, .subtitle)] {
-            let streams = mediaStreams.filter { $0.type == streamType && $0.isExternal != true && !$0.isSidecarSubtitle }
+            let streams = mediaStreams.filter {
+                $0.type == streamType && $0.isExternal != true && !$0.isSidecarSubtitle && !MediaStream.isClosedCaptions(index: $0.index)
+            }
             let internalTracks = tracks.filter { $0.type == trackType && !$0.isExternal }
 
             if isTranscoding {
@@ -76,6 +78,12 @@ extension MediaTrackIndexMap {
                 map.setPlayerIndex(track.mpvID, for: index)
                 remaining.removeAll { $0.id == track.id }
             }
+        }
+
+        if mediaStreams.contains(where: { MediaStream.isClosedCaptions(index: $0.index) }),
+           let index = MediaStream.closedCaptions.index,
+           let track = tracks.first(where: { $0.type == .subtitle && !$0.isExternal && $0.codec == "eia_608" }) {
+            map.setPlayerIndex(track.mpvID, for: index)
         }
 
         for stream in mediaStreams.sidecarSubtitles {

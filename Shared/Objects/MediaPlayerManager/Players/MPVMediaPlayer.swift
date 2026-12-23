@@ -104,6 +104,9 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         clearItem()
         loadedItem = item
 
+        // Broadcast captions are otherwise only offered once the first one was received.
+        player.setProperty("sub-create-cc-track", to: item.baseItem.isLiveStream ? "yes" : "no")
+
         player.load(
             item.url,
             playAutomatically: mediaSession?.playbackRequestStatus == .playing,

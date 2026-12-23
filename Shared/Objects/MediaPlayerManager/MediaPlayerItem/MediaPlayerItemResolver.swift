@@ -45,6 +45,12 @@ enum MediaPlayerItemResolver {
             throw ErrorMessage("Unable to find media source for item")
         }
 
+        let offersClosedCaptions = item.isLiveStream && !profile.requiresHLS
+
+        if !offersClosedCaptions, MediaStream.isClosedCaptions(index: configuration.subtitleStreamIndex) {
+            configuration.selectTracks(subtitle: -1, preservingPreferences: true)
+        }
+
         configuration.prepare(for: item, source: initialMediaSource, profile: profile)
         let maxBitrate = try await getMaxBitrate(configuration: configuration, userSession: userSession)
         let deviceProfile = profile.deviceProfile(
@@ -69,7 +75,7 @@ enum MediaPlayerItemResolver {
         playbackInfo.maxStreamingBitrate = deviceProfile.maxStreamingBitrate
         playbackInfo.userID = userSession.user.id
         playbackInfo.audioStreamIndex = configuration.audioStreamIndex
-        playbackInfo.subtitleStreamIndex = configuration.subtitleStreamIndex
+        playbackInfo.subtitleStreamIndex = MediaStream.serverSubtitleIndex(configuration.subtitleStreamIndex)
 
         if !item.isLiveStream, initialMediaSource.type != .placeholder {
             playbackInfo.mediaSourceID = initialMediaSource.id
@@ -91,7 +97,7 @@ enum MediaPlayerItemResolver {
 
             guard storedItem.value != nil, intent.entry.value != nil else { throw ItemStore.StoreError.itemUnavailable }
 
-            let mediaSource: MediaSourceInfo? = {
+            let negotiatedMediaSource: MediaSourceInfo? = {
 
                 guard let mediaSources = response.value.mediaSources else { return nil }
 
@@ -118,8 +124,22 @@ enum MediaPlayerItemResolver {
                 return mediaSources.first
             }()
 
-            guard let mediaSource else {
+            guard var mediaSource = negotiatedMediaSource else {
                 throw ErrorMessage("Unable to find media source for item")
+            }
+
+            var defaultsSource = initialMediaSource
+
+            if offersClosedCaptions {
+                // The stored user can be outdated, which would miss changed subtitle preferences.
+                let user = await (try? userSession.getUser(id: userSession.user.id)) ?? userSession.currentUser
+                try Task.checkCancellation()
+
+                mediaSource = mediaSource.offeringClosedCaptions(for: user.value?.configuration)
+
+                if MediaStream.isClosedCaptions(index: mediaSource.defaultSubtitleStreamIndex) {
+                    defaultsSource.defaultSubtitleStreamIndex = mediaSource.defaultSubtitleStreamIndex
+                }
             }
 
             item.runTimeTicks = mediaSource.runTimeTicks ?? item.runTimeTicks
@@ -145,7 +165,7 @@ enum MediaPlayerItemResolver {
                 playbackURL = authenticatedURL
             }
 
-            configuration.finish(source: mediaSource, initialSource: initialMediaSource)
+            configuration.finish(source: mediaSource, initialSource: defaultsSource)
 
             let chapters = item.fullChapterInfo(using: client)
             let temporaryFiles = PlaybackTemporaryFiles(accessToken: client.accessToken)

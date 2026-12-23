@@ -233,7 +233,9 @@ final class MediaPlayerItem {
             )
 
         case .subtitle:
-            guard let newStream = subtitleStreams.first(property: \.index, equalTo: newIndex) else { return false }
+            // Closed captions stay in the video, whether or not it is transcoded.
+            guard !MediaStream.isClosedCaptions(index: newIndex),
+                  let newStream = subtitleStreams.first(property: \.index, equalTo: newIndex) else { return false }
 
             // Honor the negotiated delivery, including extracted/converted embedded subtitles.
             // Their original codec and `isExternal` flag do not describe the sidecar file.
