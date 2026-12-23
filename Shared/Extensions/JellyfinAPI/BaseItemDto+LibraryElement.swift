@@ -212,7 +212,7 @@ private struct BaseItemDtoLibraryListElement: View {
         } content: {
             HStack {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(item.displayTitle)
+                    Text(item.numberedDisplayTitle)
                         .font(.callout)
                         .fontWeight(.semibold)
                         .foregroundStyle(

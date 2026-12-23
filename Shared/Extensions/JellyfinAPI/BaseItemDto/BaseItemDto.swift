@@ -41,6 +41,26 @@ extension BaseItemDto: Displayable {
 
 extension BaseItemDto {
 
+    /// The number of a live TV channel, or `nil` if it does not have one
+    var liveTVChannelNumber: String? {
+        switch type {
+        case .liveTvChannel, .tvChannel:
+            [channelNumber, number]
+                .compacted()
+                .first(where: \.isNotEmpty)
+
+        default:
+            nil
+        }
+    }
+
+    /// `displayTitle`, preceded by the channel number for live TV channels
+    var numberedDisplayTitle: String {
+        [liveTVChannelNumber, displayTitle]
+            .compacted()
+            .joined(separator: " ")
+    }
+
     var avMetadata: [AVMetadataItem] {
         nowPlayableStaticMetadata().avMetadata()
     }

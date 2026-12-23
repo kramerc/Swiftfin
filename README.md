@@ -23,7 +23,7 @@
 
 ## 🍴 About this fork
 
-This is an unofficial fork of [jellyfin/Swiftfin](https://github.com/jellyfin/Swiftfin). It adds closed captions to live TV. It is based on Swiftfin 1.7.2, and the changes are on the `kekra/1.7.2` branch. The App Store and TestFlight versions linked below do not include them.
+This is an unofficial fork of [jellyfin/Swiftfin](https://github.com/jellyfin/Swiftfin). It adds closed captions to live TV, and makes channels easier to find. It is based on Swiftfin 1.7.2, and the changes are on the `kekra/1.7.2` branch. The App Store and TestFlight versions linked below do not include them.
 
 Please do not report problems with this fork to the Jellyfin project.
 
@@ -31,6 +31,8 @@ Please do not report problems with this fork to the Jellyfin project.
 
 - **Captions in the subtitle menu:** a "CC" option is added for live TV with H.264 or MPEG-2 video. It turns on the CEA-608 captions embedded in the broadcast, which the server does not list as subtitles. The option is shown even if a channel has no captions, and only the first caption channel (CC1) is available. It is not offered when casting to a Chromecast.
 - **Subtitle preferences:** captions turn on automatically when the subtitle mode is "Always" and the preferred subtitle language is English or not set, and stay off in every other mode. Changed preferences apply the next time a channel is opened.
+- **Channel numbers:** the number of a channel is shown before its name in the channels library and in other places that list channels, such as search results. The guide shows it next to the logo on Apple TV, and below the logo on iPhone and iPad.
+- **Live TV in the menu:** the Apple TV menu has a Live TV item between Home and TV Shows. It is shown even if the server has no live TV or the user has no access to it.
 
 ### Players
 

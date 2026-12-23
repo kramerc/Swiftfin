@@ -11,6 +11,8 @@ import UIKit
 struct EPGLayout: Equatable {
 
     let channelColumnWidth: CGFloat
+    /// The width beside the channel image for its number, or `nil` if the number is below the image.
+    let channelNumberWidth: CGFloat?
     let rowHeight: CGFloat
     let rulerHeight: CGFloat
     let pointsPerMinute: CGFloat
@@ -33,8 +35,9 @@ struct EPGLayout: Equatable {
 
         self.channelColumnWidth = channelColumnWidth ?? viewLayout.value(
             standard: viewLayout.value(compact: 84, regular: 110),
-            large: 130
+            large: 220
         )
+        self.channelNumberWidth = viewLayout.value(standard: nil, large: 90)
         self.rowHeight = rowHeight ?? max(minimumRowHeight, preferredProgramHeight.rounded(.up))
         self.rulerHeight = rulerHeight ?? max(minimumRulerHeight, preferredRulerHeight.rounded(.up))
         self.pointsPerMinute = pointsPerMinute ?? viewLayout.value(standard: viewLayout.value(compact: 5, regular: 7), large: 10)

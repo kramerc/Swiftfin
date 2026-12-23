@@ -50,48 +50,81 @@ struct EPGChannelButton: View {
             ZStack {
                 Color.secondarySystemFill
 
-                VStack(spacing: 2) {
-                    if let channelNumber = channel.channelNumber, channelNumber.isNotEmpty {
-                        Text(channelNumber)
-                            .font(.headline)
-                            .fontWeight(.semibold)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-
-                    Text(channel.displayTitle)
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.7)
-                }
-                .foregroundStyle(.primary)
-                .padding(6)
+                Text(channel.displayTitle)
+                    .font(.caption2)
+                    .fontWeight(.medium)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(.primary)
+                    .padding(6)
             }
         }
     }
 
     @ContentBuilder
+    private func channelImage(maxSize: CGFloat) -> some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                channelContent
+            }
+            .clipped()
+            .overlay {
+                Rectangle()
+                    .strokeBorder(.tint, lineWidth: borderWidth)
+            }
+            .frame(maxWidth: maxSize, maxHeight: maxSize)
+    }
+
+    @ContentBuilder
+    private func channelNumber(_ number: String) -> some View {
+        Text(number)
+            .fontWeight(.semibold)
+            .monospacedDigit()
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+    }
+
+    @ContentBuilder
     var body: some View {
         let layout = EPGLayout(viewLayout: viewLayout)
-        let posterSize = min(
+        let imageSize = min(
             viewLayout.isLarge && !isFocused ? layout.rowHeight - 8 : layout.rowHeight,
-            layout.channelColumnWidth
+            layout.channelColumnWidth - (layout.channelNumberWidth ?? 0)
         )
 
         Button(action: action) {
-            channelContent
-                .frame(width: posterSize, height: posterSize)
-                .clipped()
-                .overlay {
-                    Rectangle()
-                        .strokeBorder(.tint, lineWidth: borderWidth)
+            Group {
+                if let channelNumberWidth = layout.channelNumberWidth {
+                    HStack(spacing: 0) {
+                        // Channels without a number keep the space, so that the images stay aligned.
+                        channelNumber(channel.liveTVChannelNumber ?? "")
+                            .font(.caption)
+                            .padding(.horizontal, 6)
+                            .frame(width: channelNumberWidth)
+
+                        channelImage(maxSize: imageSize)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        channelImage(maxSize: imageSize)
+
+                        if let number = channel.liveTVChannelNumber {
+                            channelNumber(number)
+                                .font(.caption2)
+                                .padding(.horizontal, 4)
+                        }
+                    }
                 }
-                .frame(width: layout.channelColumnWidth, height: layout.rowHeight)
-                .animation(.easeOut(duration: 0.1), value: isFocused)
+            }
+            .frame(width: layout.channelColumnWidth, height: layout.rowHeight)
+            .animation(.easeOut(duration: 0.1), value: isFocused)
         }
         .buttonStyle(EPGButtonStyle())
         .focused($isFocused)
+        .accessibilityLabel(channel.numberedDisplayTitle)
     }
 }
