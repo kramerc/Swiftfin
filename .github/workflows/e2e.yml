@@ -39,17 +39,19 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination "platform=tvOS Simulator,id=$device" \
             -skipMacroValidation -skipPackagePluginValidation -disableAutomaticPackageResolution -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|error " build.log | sort -u | head -40; tail -5 build.log; exit 1; }
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES > build.log 2>&1 || { grep -E "error:|error " build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Test
         run: |
           status=0
           for test in testAlways testNone; do
             xcrun simctl shutdown all; xcrun simctl erase all
             xcodebuild test-without-building -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination "platform=tvOS Simulator,id=$DEVICE" \
-              -derivedDataPath dd -resultBundlePath "$test.xcresult" -only-testing "Swiftfin tvOS Screenshots/CaptionTests/$test" 2>&1 | grep -E "error:|passed|failed|Timed" | head -20 || true
+              -derivedDataPath dd -resultBundlePath "$test.xcresult" -only-testing "Swiftfin tvOS Screenshots/CaptionTests/$test" > "$test.log" 2>&1 || status=1
+            grep -E "error:|passed|failed|Timed" "$test.log" | head -20 || true
             mkdir -p "shots/$test"; xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "shots/$test" || true
           done
           cp srv/server.log srv/channel.log shots/ ; cp -R srv/data/log shots/ || true
+          exit $status
       - uses: actions/upload-artifact@v7
         if: always()
         with:
