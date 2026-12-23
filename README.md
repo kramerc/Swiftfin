@@ -39,7 +39,7 @@ Please do not report problems with this fork to the Jellyfin project.
 - **mpv (the default):** tested on an Apple TV.
 - **AVPlayer:** not tested. It needs a server that declares the captions in its live streams, such as [kramerc/jellyfin](https://github.com/kramerc/jellyfin). With other servers, "CC" may do nothing.
 
-The iOS app builds, but captions have not been tested there. The channel numbers and the Live TV menu item have not been tested on a device yet.
+The iOS app builds, but captions have not been tested there.
 
 ### Installing
 
