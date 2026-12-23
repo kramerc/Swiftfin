@@ -52,7 +52,7 @@ This fork is not published anywhere, so it has to be built and signed with your 
 
 2. Open `Swiftfin.xcodeproj` in Xcode, select the `Swiftfin tvOS` scheme and your Apple TV, and run it.
 
-With a free Apple account, the app has to be installed again every 7 days.
+With a free Apple account, the app has to be installed again every 7 days. With a paid Apple Developer Program membership, it lasts up to a year, or until the signing certificate expires if that is sooner.
 
 ## ⚡️ Download
 
