@@ -1,0 +1,53 @@
+name: Test captions
+on:
+  push:
+    branches: ['test/captions']
+permissions:
+  contents: read
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+jobs:
+  tvos:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start the server and channel
+        run: |
+          brew install ffmpeg >/dev/null 2>&1 &
+          curl -sSL https://repo.jellyfin.org/files/server/macos/latest-stable/arm64/jellyfin_12.4-arm64.tar.xz | tar -xJ -C "$RUNNER_TEMP"
+          wait
+          ls "$RUNNER_TEMP"/jellyfin*
+          server=$(find "$RUNNER_TEMP" -type f -name jellyfin -perm +111 | head -1)
+          web=$(find "$RUNNER_TEMP" -type d -name jellyfin-web | head -1)
+          mkdir -p srv && cd srv
+          nohup python3 ../e2e/channel.py 127.0.0.1 > channel.log 2>&1 &
+          nohup "$server" --datadir "$PWD/data" --cachedir "$PWD/cache" --webdir "$web" --ffmpeg "$(which ffmpeg)" > server.log 2>&1 &
+          for _ in $(seq 60); do grep -q ready channel.log && break; sleep 2; done
+          cat channel.log
+          python3 ../e2e/setup.py http://127.0.0.1:8096 http://127.0.0.1:8099/tuner.m3u || { tail -50 server.log; exit 1; }
+      - name: Build
+        run: |
+          xcrun simctl list devices available | grep -i "tv" || true
+          set -o pipefail
+          xcodebuild build-for-testing -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+            -skipMacroValidation -skipPackagePluginValidation -disableAutomaticPackageResolution -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:|error " build.log | sort -u | head -40; tail -5 build.log; exit 1; }
+      - name: Test
+        run: |
+          status=0
+          for test in testAlways testNone; do
+            xcrun simctl shutdown all; xcrun simctl erase all
+            xcodebuild test-without-building -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+              -derivedDataPath dd -resultBundlePath "$test.xcresult" -only-testing "Swiftfin tvOS Screenshots/CaptionTests/$test" 2>&1 | grep -E "error:|passed|failed|Timed" | head -20 || true
+            mkdir -p "shots/$test"; xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "shots/$test" || true
+          done
+          cp srv/server.log srv/channel.log shots/ ; cp -R srv/data/log shots/ || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: shots
