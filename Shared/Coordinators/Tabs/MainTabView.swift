@@ -41,6 +41,8 @@ struct MainTabView: View {
         TabCoordinator {
             TabItem.contentGroup(provider: DefaultContentGroupProvider())
 
+            TabItem.liveTV
+
             TabItem.library(
                 title: L10n.tvShowsCapitalized,
                 systemName: "tv",
