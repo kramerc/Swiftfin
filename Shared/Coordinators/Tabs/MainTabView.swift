@@ -23,6 +23,9 @@ struct MainTabView: View {
     @InjectedObject(\.userSessionManager)
     private var userSessionManager
 
+    @Toaster
+    private var toaster
+
     @StateObject
     private var tabCoordinator: TabCoordinator
 
@@ -141,6 +144,9 @@ struct MainTabView: View {
                 Task { @MainActor in
                     await tabCoordinator.route(to: route)
                 }
+            }
+            .onReceive(userSessionManager.currentSession?.syncPlayManager.messages ?? .init()) { message in
+                toaster.present(message, systemName: "person.2.fill")
             }
             #if os(tvOS)
             .background(alignment: .top) {
