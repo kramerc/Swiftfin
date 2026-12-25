@@ -804,6 +804,13 @@ extension VideoPlayer {
 
             #if os(tvOS)
             view.window?.addGestureRecognizer(windowMenuGesture)
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(focusDidUpdate),
+                name: UIFocusSystem.didUpdateNotification,
+                object: nil
+            )
+            focusDidUpdate()
             #endif
 
             if !didInitiallyAppear {
@@ -1066,6 +1073,7 @@ extension VideoPlayer {
 
             #if os(tvOS)
             windowMenuGesture.view?.removeGestureRecognizer(windowMenuGesture)
+            NotificationCenter.default.removeObserver(self, name: UIFocusSystem.didUpdateNotification, object: nil)
             #endif
 
             // Covering the player with a full-screen sheet does not end playback.
@@ -1148,6 +1156,62 @@ extension VideoPlayer {
             updateFocusIfNeeded()
         }
 
+        /// Moving focus while the player is being presented can leave it in the view below,
+        /// where presses would open items without the user seeing what is selected.
+        private var isFocusBelowPlayer: Bool {
+            var presentedController: UIViewController = self
+
+            while let parent = presentedController.parent {
+                presentedController = parent
+            }
+
+            guard presentedController.presentedViewController == nil,
+                  let presentingController = presentedController.presentingViewController
+            else { return false }
+
+            var environment: UIFocusEnvironment? = UIFocusSystem.focusSystem(for: view)?.focusedItem
+
+            while let current = environment {
+                if current === presentedController { return false }
+                if current === presentingController { return true }
+
+                environment = current.parentFocusEnvironment
+            }
+
+            return false
+        }
+
+        @objc
+        private func focusDidUpdate() {
+            // Focus cannot be moved again from within its own update.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, isFocusBelowPlayer else { return }
+
+                recoverPlaybackFocusIfNeeded()
+            }
+        }
+
+        /// Focus can miss the controls when they appear while nothing in them is focusable,
+        /// or stay in the view below the player. Nothing requests it again.
+        private func recoverPlaybackFocusIfNeeded() {
+            guard !isDismissing,
+                  mediaSession.state != .stopped,
+                  !viewState.isPresentingCloseConfirmation,
+                  presentedViewController == nil,
+                  let focusSystem = UIFocusSystem.focusSystem(for: view)
+            else { return }
+
+            if isFocusBelowPlayer {
+                viewState.showControls()
+            } else if focusSystem.focusedItem != nil || !viewState.isPresentingProgress {
+                return
+            }
+
+            viewState.focusPlaybackControls()
+            view.window?.setNeedsFocusUpdate()
+            view.window?.updateFocusIfNeeded()
+        }
+
         override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
             super.didUpdateFocus(in: context, with: coordinator)
 
@@ -1223,6 +1287,8 @@ extension VideoPlayer {
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            recoverPlaybackFocusIfNeeded()
+
             for press in presses {
                 switch press.type {
                 case .playPause, .select, .menu:
@@ -1353,6 +1419,9 @@ extension VideoPlayer {
                 viewState.cancelScrub()
             } else if viewState.isPresentingSupplement {
                 viewState.selectedSupplementID = nil
+            } else if !mediaSession.canControlPlayback {
+                // Nothing is playing yet, or it failed, so there is nothing to return to.
+                mediaSession.stop()
             } else if viewState.presentation != .hidden {
                 viewState.hideControls()
             } else if Defaults[.confirmClose] {
