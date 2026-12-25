@@ -105,7 +105,7 @@ extension VideoPlayer {
         }
 
         #if os(tvOS)
-        private func focusPlaybackControls() {
+        func focusPlaybackControls() {
             focusCoordinator.focus(mediaSession?.item.isLiveStream == true ? Focus.controls : Focus.progress)
         }
 

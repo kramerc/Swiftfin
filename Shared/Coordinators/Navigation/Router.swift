@@ -42,6 +42,10 @@ struct Router: DynamicProperty {
             router.isRootOfPath
         }
 
+        var isPresentingFullScreen: Bool {
+            router.navigationCoordinator?.presentedFullScreen != nil
+        }
+
         func route(
             to route: NavigationRoute,
             in namespace: Namespace.ID? = nil

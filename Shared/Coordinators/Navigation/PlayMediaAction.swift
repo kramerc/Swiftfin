@@ -16,10 +16,11 @@ import SwiftUI
 @MainActor
 struct PlayMediaAction {
 
+    var canPresent: @MainActor () -> Bool = { true }
     let present: @MainActor (NavigationRoute) -> Void
 
     func callAsFunction(intent: PlaybackIntent) {
-        guard let userSession = Container.shared.currentUserSession() else { return }
+        guard canPresent(), let userSession = Container.shared.currentUserSession() else { return }
 
         let session = Container.shared.mediaPlayerManager().play(
             intent: intent,
@@ -38,6 +39,12 @@ struct PlayMedia: DynamicProperty {
     private var router
 
     var wrappedValue: PlayMediaAction {
+        #if os(tvOS)
+        // The button keeps focus while the player is being presented. Playing again
+        // would stop the presented session, which dismisses the player.
+        PlayMediaAction(canPresent: { !router.isPresentingFullScreen }) { router.route(to: $0) }
+        #else
         PlayMediaAction { router.route(to: $0) }
+        #endif
     }
 }

@@ -109,10 +109,8 @@ struct VideoPlayer: View {
         ) {
             Button(L10n.retry) { mediaSession.retry() }
 
-            Button(L10n.close, role: .cancel) {
-                mediaSession.stop()
-                router.dismiss()
-            }
+            // Stopping dismisses the player. Dismissing here as well could also close the view below.
+            Button(L10n.close, role: .cancel) { mediaSession.stop() }
         } message: {
             Text(L10n.unableToLoadThisItem)
         }
