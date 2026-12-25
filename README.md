@@ -23,7 +23,7 @@
 
 ## 🍴 About this fork
 
-This is an unofficial fork of [jellyfin/Swiftfin](https://github.com/jellyfin/Swiftfin). It adds closed captions to live TV, and makes channels easier to find. It is based on Swiftfin 1.7.2, and the changes are on the `kekra/1.7.2` branch. The App Store and TestFlight versions linked below do not include them.
+This is an unofficial fork of [jellyfin/Swiftfin](https://github.com/jellyfin/Swiftfin). It adds closed captions to live TV, makes channels easier to find, and can watch together with other users through SyncPlay. It is based on Swiftfin 1.7.2, and the changes are on the `kekra/1.7.2` branch. The App Store and TestFlight versions linked below do not include them.
 
 Please do not report problems with this fork to the Jellyfin project.
 
@@ -33,6 +33,10 @@ Please do not report problems with this fork to the Jellyfin project.
 - **Subtitle preferences:** captions turn on automatically when the subtitle mode is "Always" and the preferred subtitle language is English or not set, and stay off in every other mode. Changed preferences apply the next time a channel is opened.
 - **Channel numbers:** the number of a channel is shown before its name in the channels library and in other places that list channels, such as search results. The guide shows it next to the logo on Apple TV, and below the logo on iPhone and iPad.
 - **Live TV in the menu:** the Apple TV menu has a Live TV item between Home and TV Shows. It is shown even if the server has no live TV or the user has no access to it.
+- **SyncPlay:** watch movies and episodes in time with other users of the server. Create or join a group under Settings > SyncPlay, then play something to start it for everyone. Playing, pausing, seeking and skipping apply to the whole group.
+  - Closing the player does not leave the group. The group continues without waiting, and "Watch with group" on the same screen returns to it.
+  - Live TV, music and Chromecast are not supported. Playback speed cannot be changed in a group, and media segments ask before they are skipped.
+  - The queue of a group can be played, but not reordered, shuffled or repeated from this app.
 
 ### Players
 
@@ -40,6 +44,8 @@ Please do not report problems with this fork to the Jellyfin project.
 - **AVPlayer:** not tested. It needs a server that declares the captions in its live streams, such as [kramerc/jellyfin](https://github.com/kramerc/jellyfin). With other servers, "CC" may do nothing.
 
 The iOS app builds, but captions have not been tested there.
+
+SyncPlay was tested with both players in the iPhone and Apple TV simulators and Jellyfin 12.4, but not on real devices or with other Jellyfin apps.
 
 ### Installing
 

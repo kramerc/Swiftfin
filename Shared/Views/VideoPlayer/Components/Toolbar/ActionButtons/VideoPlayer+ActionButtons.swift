@@ -91,11 +91,19 @@ extension VideoPlayer.PlaybackControls.Toolbar {
                 filteredButtons.removeAll { $0 == .playbackSettings }
             }
 
+            if mediaSession.isCoordinated {
+                // The group plays at one speed, and only follows local players.
+                filteredButtons.removeAll { $0 == .playbackSpeed }
+                #if os(iOS)
+                filteredButtons.removeAll { $0 == .playbackDestination }
+                #endif
+            }
+
             return filteredButtons
         }
 
         private var barActionButtons: [VideoPlayerActionButton] {
-            resolvedActionButtons(rawBarActionButtons)
+            resolvedActionButtons(rawBarActionButtons).appending(.syncPlay, if: mediaSession.isCoordinated)
         }
 
         private var menuActionButtons: [VideoPlayerActionButton] {
@@ -152,6 +160,8 @@ extension VideoPlayer.PlaybackControls.Toolbar {
             #endif
             case .subtitleOffset:
                 SubtitleOffset()
+            case .syncPlay:
+                SyncPlay()
             }
         }
 

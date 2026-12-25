@@ -260,6 +260,26 @@ extension ServerSocketManager {
         }
     }
 
+    enum SyncPlayMessage {
+
+        case command(SendCommand)
+        case update(GroupUpdate)
+    }
+
+    /// Commands and updates depend on each other, so they are published in the order they arrive.
+    var syncPlayMessages: AnyPublisher<SyncPlayMessage, Never> {
+        commands { event in
+            switch event {
+            case let .message(.syncPlayCommandMessage(message)):
+                message.data.map { .command($0) }
+            case let .message(.syncPlayGroupUpdateMessage(message)):
+                message.data.map { .update($0) }
+            default:
+                nil
+            }
+        }
+    }
+
     private func commands<Command>(
         extract: @escaping (JellyfinSocket.Session.Event) -> Command?
     ) -> AnyPublisher<Command, Never> {

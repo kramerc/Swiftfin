@@ -81,6 +81,12 @@ struct SettingsView: View {
                     .labelStyle(.sectionFooterWithImage(imageStyle: .orange))
                 }
 
+                if userSession.syncPlayManager.canJoinGroups {
+                    ChevronButton(L10n.syncPlay) {
+                        router.route(to: .syncPlay(manager: userSession.syncPlayManager))
+                    }
+                }
+
                 #if os(iOS)
                 if userSession.userData.policy?.isAdministrator == true {
                     ChevronButton(L10n.dashboard) {

@@ -303,6 +303,12 @@ extension NavigationRoute {
         }
     }
 
+    static func syncPlay(manager: SyncPlayManager) -> NavigationRoute {
+        NavigationRoute(id: "syncPlay") {
+            SyncPlayView(manager: manager)
+        }
+    }
+
     static var videoPlayerSettings: NavigationRoute {
         NavigationRoute(
             id: "videoPlayerSettings"

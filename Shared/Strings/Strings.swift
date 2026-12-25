@@ -1902,6 +1902,52 @@ internal enum L10n {
   internal static let switchUser = L10n.tr("Localizable", "switchUser", fallback: "Switch user")
   /// SyncPlay
   internal static let syncPlay = L10n.tr("Localizable", "syncPlay", fallback: "SyncPlay")
+  /// You don't have access to everything in this group's queue
+  internal static let syncPlayAccessDenied = L10n.tr("Localizable", "syncPlayAccessDenied", fallback: "You don\'t have access to everything in this group\'s queue")
+  /// Create group
+  internal static let syncPlayCreateGroup = L10n.tr("Localizable", "syncPlayCreateGroup", fallback: "Create group")
+  /// %@'s group
+  internal static func syncPlayDefaultGroupName(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "syncPlayDefaultGroupName", String(describing: p1), fallback: "%@\'s group")
+  }
+  /// Watch together with other users of this server. Play something after joining a group to start it for everyone.
+  internal static let syncPlayDescription = L10n.tr("Localizable", "syncPlayDescription", fallback: "Watch together with other users of this server. Play something after joining a group to start it for everyone.")
+  /// Groups
+  internal static let syncPlayGroups = L10n.tr("Localizable", "syncPlayGroups", fallback: "Groups")
+  /// This group no longer exists
+  internal static let syncPlayGroupUnavailable = L10n.tr("Localizable", "syncPlayGroupUnavailable", fallback: "This group no longer exists")
+  /// Joined %@
+  internal static func syncPlayJoinedGroup(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "syncPlayJoinedGroup", String(describing: p1), fallback: "Joined %@")
+  }
+  /// Leave group
+  internal static let syncPlayLeaveGroup = L10n.tr("Localizable", "syncPlayLeaveGroup", fallback: "Leave group")
+  /// Left the group
+  internal static let syncPlayLeftGroup = L10n.tr("Localizable", "syncPlayLeftGroup", fallback: "Left the group")
+  /// Members
+  internal static let syncPlayMembers = L10n.tr("Localizable", "syncPlayMembers", fallback: "Members")
+  /// No groups
+  internal static let syncPlayNoGroups = L10n.tr("Localizable", "syncPlayNoGroups", fallback: "No groups")
+  /// Not connected to the server. Try again in a moment.
+  internal static let syncPlayNotConnected = L10n.tr("Localizable", "syncPlayNotConnected", fallback: "Not connected to the server. Try again in a moment.")
+  /// Paused
+  internal static let syncPlayPaused = L10n.tr("Localizable", "syncPlayPaused", fallback: "Paused")
+  /// Playing
+  internal static let syncPlayPlaying = L10n.tr("Localizable", "syncPlayPlaying", fallback: "Playing")
+  /// Watch with group
+  internal static let syncPlayResume = L10n.tr("Localizable", "syncPlayResume", fallback: "Watch with group")
+  /// The group is unable to play this item
+  internal static let syncPlayUnableToPlay = L10n.tr("Localizable", "syncPlayUnableToPlay", fallback: "The group is unable to play this item")
+  /// %@ joined the group
+  internal static func syncPlayUserJoined(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "syncPlayUserJoined", String(describing: p1), fallback: "%@ joined the group")
+  }
+  /// %@ left the group
+  internal static func syncPlayUserLeft(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "syncPlayUserLeft", String(describing: p1), fallback: "%@ left the group")
+  }
+  /// Waiting for members
+  internal static let syncPlayWaiting = L10n.tr("Localizable", "syncPlayWaiting", fallback: "Waiting for members")
   /// System
   internal static let system = L10n.tr("Localizable", "system", fallback: "System")
   /// Tab bar
