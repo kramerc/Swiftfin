@@ -13,7 +13,7 @@ import SwiftUI
 extension VideoPlayer.PlaybackControls {
 
     func startSpeedBoost() {
-        guard mediaSession.canControlPlayback, !isSpeedBoosting, speedBoostTimer == nil else { return }
+        guard mediaSession.canControlPlayback, !mediaSession.isCoordinated, !isSpeedBoosting, speedBoostTimer == nil else { return }
 
         viewState.setInteraction(.speedBoost, active: true)
 

@@ -73,6 +73,13 @@ final class MediaSession {
         case paused
     }
 
+    enum PlaybackRequestOrigin {
+
+        case user
+        /// Interruptions, the sleep timer, or the app entering the background.
+        case system
+    }
+
     let id = UUID()
     var commandError: String?
     private(set) var intent: PlaybackIntent
@@ -84,10 +91,30 @@ final class MediaSession {
     private(set) var playbackState = PlaybackState()
     private(set) var player: any MediaPlayer?
     private let progressReporter: MediaProgressReporter
-    let queue: any MediaPlayerQueue?
+    private(set) var queue: any MediaPlayerQueue?
+
+    /// Receives transport requests instead of the player while playback is shared with others.
+    weak var coordinator: any MediaSessionCoordinator? {
+        didSet {
+            groupRate = 1
+        }
+    }
+
+    var isCoordinated: Bool {
+        coordinator != nil
+    }
+
+    /// Replaces the rate of the user while playback is coordinated, without changing their preference.
+    var groupRate: Double = 1 {
+        didSet {
+            player?.setRate(effectiveRate)
+        }
+    }
 
     var rate: Double = Defaults[.VideoPlayer.Playback.playbackRate] {
         didSet {
+            guard !isCoordinated else { return }
+
             Defaults[.VideoPlayer.Playback.playbackRate] = rate
             player?.setRate(effectiveRate)
         }
@@ -95,7 +122,7 @@ final class MediaSession {
 
     var effectiveRate: Double {
         let range = player?.supportedRates ?? 0.1 ... 5
-        return min(max(rate, range.lowerBound), range.upperBound)
+        return min(max(isCoordinated ? groupRate : rate, range.lowerBound), range.upperBound)
     }
 
     var isRemotePlayback: Bool {
@@ -249,11 +276,51 @@ final class MediaSession {
     @discardableResult
     func playNewItem(intent: PlaybackIntent) -> Task<Void, Never>? {
         guard state != .stopped else { return nil }
+
+        if let coordinator, coordinator.mediaSession(self, didRequestItem: intent) {
+            return Task {}
+        }
+
         guard player != nil else {
             self.intent = intent
             return nil
         }
 
+        handoffRecovery = nil
+        return resolve(continuing(with: intent))
+    }
+
+    /// Loads an item for the coordinator. It stays paused until the coordinator starts it.
+    func loadCoordinatedItem(_ intent: PlaybackIntent, queue: any MediaPlayerQueue) {
+        guard state != .stopped else { return }
+
+        replaceQueue(queue)
+        playbackRequestStatus = .paused
+
+        guard player != nil else {
+            var intent = intent
+            intent.queue = queue
+            self.intent = intent
+            return
+        }
+
+        handoffRecovery = nil
+        resolve(continuing(with: intent), using: isRemotePlayback ? localPlayer : nil)
+    }
+
+    func replaceQueue(_ queue: any MediaPlayerQueue) {
+        guard self.queue !== queue else { return }
+
+        sessionObservation = nil
+        self.queue = queue
+
+        if playbackItem != nil {
+            observeSessionIfNeeded()
+        }
+    }
+
+    /// Keeps the track choices of the current item.
+    private func continuing(with intent: PlaybackIntent) -> PlaybackIntent {
         var nextIntent = intent
         if let playbackItem {
             nextIntent.configuration.continuation = MediaPlaybackContinuation(
@@ -265,8 +332,7 @@ final class MediaSession {
             )
         }
 
-        handoffRecovery = nil
-        return resolve(nextIntent)
+        return nextIntent
     }
 
     /// Re-negotiate for each destination, retaining the local engine and desired transport state.
@@ -276,6 +342,7 @@ final class MediaSession {
               player !== destination,
               state != .stopped,
               state != .error,
+              !isCoordinated,
               destination.mediaSession == nil else { return nil }
 
         let snapshot = currentIntent()
@@ -294,7 +361,7 @@ final class MediaSession {
         return resolve(currentIntent(), using: localPlayer)
     }
 
-    private func currentIntent() -> PlaybackIntent {
+    func currentIntent() -> PlaybackIntent {
         guard playbackItem != nil else { return intent }
 
         var intent = playbackItem?.resumingIntent(at: seconds) ?? intent
@@ -502,6 +569,12 @@ final class MediaSession {
               state == .preparing || state == .playback,
               !isSeeking,
               !item.isLiveStream else { return }
+
+        if let coordinator {
+            coordinator.mediaSessionDidEndItem(self)
+            return
+        }
+
         guard let queue, userSession.userData.configuration?.enableNextEpisodeAutoPlay == true else {
             stop()
             return
@@ -535,7 +608,17 @@ final class MediaSession {
         .asAnyCancellable()
     }
 
-    func setPlaybackRequestStatus(status: PlaybackRequestStatus) {
+    func setPlaybackRequestStatus(status: PlaybackRequestStatus, origin: PlaybackRequestOrigin = .user) {
+        guard state != .stopped, state != .error else { return }
+
+        if let coordinator {
+            coordinator.mediaSession(self, didRequestPlayback: status, origin: origin)
+        } else {
+            applyPlaybackRequestStatus(status)
+        }
+    }
+
+    func applyPlaybackRequestStatus(_ status: PlaybackRequestStatus) {
         guard state != .stopped, state != .error else { return }
 
         playbackRequestStatus = status
@@ -548,6 +631,12 @@ final class MediaSession {
         case .paused:
             player?.pause()
         }
+    }
+
+    private var isAtEnd: Bool {
+        guard let duration else { return false }
+
+        return duration - observedSeconds < .seconds(1)
     }
 
     func togglePlayPause() {
@@ -566,7 +655,13 @@ final class MediaSession {
     func playerDidRequestPlayback(_ status: PlaybackRequestStatus, from player: any MediaPlayer) {
         guard self.player === player, canControlPlayback else { return }
 
+        let isChanged = playbackRequestStatus != status
         playbackRequestStatus = status
+
+        // Players also pause by themselves at the end of an item.
+        if isChanged, let coordinator, !isAtEnd {
+            coordinator.mediaSession(self, didRequestPlayback: status, origin: .user)
+        }
     }
 
     func playerDidUpdate(_ snapshot: PlaybackState, from player: any MediaPlayer) {
@@ -612,10 +707,39 @@ final class MediaSession {
     func seek(to position: Duration) -> Bool {
         guard canSeek else { return false }
 
+        requestSeek(to: position)
+
+        if let coordinator {
+            coordinator.mediaSession(self, didRequestSeekTo: seconds)
+        } else {
+            scheduleSeek()
+        }
+
+        return true
+    }
+
+    /// Seeks for the coordinator, even if the position is already displayed.
+    @discardableResult
+    func applySeek(to position: Duration) -> Bool {
+        guard canSeek else { return false }
+
+        requestSeek(to: position, isForced: true)
+        scheduleSeek(delay: .zero)
+
+        return true
+    }
+
+    /// The coordinator did not act on a requested seek.
+    func cancelRequestedSeek() {
+        timeline.cancelRequest()
+        publishTimeline()
+    }
+
+    private func requestSeek(to position: Duration, isForced: Bool = false) {
         let origin = seconds
         let previousRequest = timeline.pending?.id
 
-        timeline.requestSeek(to: position, duration: duration)
+        timeline.requestSeek(to: position, duration: duration, isForced: isForced)
 
         if let request = timeline.pending, request.id != previousRequest {
             playbackEventSubject.send(.seekRequested(request, origin: origin))
@@ -623,9 +747,6 @@ final class MediaSession {
 
         commandError = nil
         publishTimeline()
-        scheduleSeek()
-
-        return true
     }
 
     @discardableResult
@@ -633,13 +754,13 @@ final class MediaSession {
         seek(to: seconds + offset)
     }
 
-    private func scheduleSeek() {
+    private func scheduleSeek(delay: Duration = .milliseconds(80)) {
         guard timeline.inFlight == nil, let player else { return }
 
         seekDispatchTask = Task { [weak self] in
             // Coalesce bursts without delaying the UI's response to each tap.
             do {
-                try await Task.sleep(for: .milliseconds(80))
+                try await Task.sleep(for: delay)
             } catch {
                 return
             }
