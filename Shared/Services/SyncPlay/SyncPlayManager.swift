@@ -75,7 +75,14 @@ final class SyncPlayManager {
     private var requestTask: Task<Void, Never>?
     /// Whether the group plays, or will once every member is ready.
     @ObservationIgnored
-    private var wantsPlaying = false
+    private var wantsPlaying = false {
+        didSet {
+            if !wantsPlaying {
+                mediaSession?.isAwaitingCoordinator = false
+            }
+        }
+    }
+
     @ObservationIgnored
     private var isSharingCurrentItem = false
     @ObservationIgnored
@@ -695,6 +702,10 @@ extension SyncPlayManager {
         needsReady = false
         stallTask = nil
         setIgnoresWait(hold != nil)
+
+        if hold != nil {
+            mediaSession?.isAwaitingCoordinator = false
+        }
     }
 
     private func follow() {
@@ -764,6 +775,7 @@ extension SyncPlayManager {
                 && (!isRequested || sourceID == nil || sourceID == current.playbackItem?.mediaSource.id)
 
             attach(current)
+            current.isAwaitingCoordinator = wantsPlaying
 
             if isLoaded {
                 current.replaceQueue(queue)
@@ -775,6 +787,7 @@ extension SyncPlayManager {
         } else {
             let session = mediaPlayerManager.play(intent: intent, userSession: userSession)
             attach(session)
+            session.isAwaitingCoordinator = wantsPlaying
             session.loadCoordinatedItem(intent, queue: queue)
             Container.shared.userSessionManager().routePublisher.send(.videoPlayer(session: session))
         }

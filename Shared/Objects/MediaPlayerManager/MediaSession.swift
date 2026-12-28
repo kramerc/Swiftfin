@@ -97,12 +97,16 @@ final class MediaSession {
     weak var coordinator: any MediaSessionCoordinator? {
         didSet {
             groupRate = 1
+            isAwaitingCoordinator = false
         }
     }
 
     var isCoordinated: Bool {
         coordinator != nil
     }
+
+    /// Whether playback is only paused until the coordinator starts it, rather than by someone.
+    var isAwaitingCoordinator = false
 
     /// Replaces the rate of the user while playback is coordinated, without changing their preference.
     var groupRate: Double = 1 {
@@ -622,6 +626,10 @@ final class MediaSession {
         guard state != .stopped, state != .error else { return }
 
         playbackRequestStatus = status
+
+        if status == .playing {
+            isAwaitingCoordinator = false
+        }
 
         guard playbackItem != nil, state == .preparing || state == .playback else { return }
 

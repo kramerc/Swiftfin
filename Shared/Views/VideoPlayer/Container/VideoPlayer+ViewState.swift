@@ -492,20 +492,23 @@ extension VideoPlayer {
             }
             .store(in: &sessionObservations)
 
-            var previousStatus = mediaSession.playbackRequestStatus
-            playbackRequestStatusDidChange(previousStatus)
+            var previousStatus = (mediaSession.playbackRequestStatus, mediaSession.isAwaitingCoordinator)
+            playbackRequestStatusDidChange(previousStatus.0, isAwaitingCoordinator: previousStatus.1)
 
             Task { [weak self, weak mediaSession] in
                 let statuses = ObservableValues { [weak mediaSession] in
-                    mediaSession?.playbackRequestStatus
+                    (mediaSession?.playbackRequestStatus, mediaSession?.isAwaitingCoordinator == true)
                 }
 
                 for await status in statuses {
                     guard !Task.isCancelled else { return }
-                    guard status == mediaSession?.playbackRequestStatus, let status, status != previousStatus else { continue }
+                    guard let mediaSession,
+                          status == (mediaSession.playbackRequestStatus, mediaSession.isAwaitingCoordinator),
+                          let requestStatus = status.0,
+                          previousStatus != (requestStatus, status.1) else { continue }
 
-                    previousStatus = status
-                    self?.playbackRequestStatusDidChange(status)
+                    previousStatus = (requestStatus, status.1)
+                    self?.playbackRequestStatusDidChange(requestStatus, isAwaitingCoordinator: status.1)
                 }
             }
             .store(in: &sessionObservations)
@@ -562,9 +565,14 @@ extension VideoPlayer {
             fitVideo()
         }
 
-        private func playbackRequestStatusDidChange(_ status: MediaSession.PlaybackRequestStatus) {
+        private func playbackRequestStatusDidChange(
+            _ status: MediaSession.PlaybackRequestStatus,
+            isAwaitingCoordinator: Bool
+        ) {
             #if os(tvOS)
-            if status == .paused, presentation == .hidden {
+            // An item that waits for the group to start is not paused by anyone. Its controls
+            // also cannot take focus until it is loaded, which would keep them on screen.
+            if status == .paused, !isAwaitingCoordinator, presentation == .hidden {
                 showControls()
             }
             #endif
