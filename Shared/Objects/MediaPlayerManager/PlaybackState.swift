@@ -49,10 +49,9 @@ struct PlaybackTimeline {
         pending = Seek(target: target)
     }
 
+    /// Drops the queued target. A seek that is already running still completes.
     mutating func cancelRequest() {
-        guard inFlight == nil else { return }
-
-        pending = nil
+        pending = inFlight
     }
 
     mutating func beginSeek() -> Seek? {

@@ -37,7 +37,10 @@ final class SyncPlayMediaPlayerQueue: MediaPlayerQueue {
     /// The group decides the current item, or the session itself once it left the group.
     private var currentIndex: Int? {
         if mediaSession?.isCoordinated == false {
-            return items.firstIndex { $0.itemID == mediaSession?.item.id }
+            let itemID = mediaSession?.item.id
+
+            return items.firstIndex { $0.id.occurrence == currentPlaylistItemID && $0.itemID == itemID }
+                ?? items.firstIndex { $0.itemID == itemID }
         }
 
         return items.firstIndex { $0.id.occurrence == currentPlaylistItemID }
@@ -57,6 +60,15 @@ final class SyncPlayMediaPlayerQueue: MediaPlayerQueue {
         guard let currentIndex, currentIndex > 0 else { return nil }
 
         return makeIntent(for: items[currentIndex - 1])
+    }
+
+    /// Keeps track of the entry after leaving the group, since an item can be in the queue more than once.
+    func resolve(_ intent: PlaybackIntent, userSession: UserSession) async throws -> PlaybackIntent {
+        if mediaSession?.isCoordinated == false, let playlistItemID = intent.item.playlistItemID {
+            currentPlaylistItemID = playlistItemID
+        }
+
+        return intent
     }
 
     func observe(_ mediaSession: MediaSession) -> AnyCancellable {

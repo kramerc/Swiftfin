@@ -169,6 +169,9 @@ final class MediaSession {
     private var lifecycleObservation: AnyCancellable?
     @ObservationIgnored
     private var timeline = PlaybackTimeline()
+    /// A seek that is only displayed until the coordinator applies it.
+    @ObservationIgnored
+    private var requestedSeekID: UUID?
     let userSession: UserSession
 
     var hasActivePlayback: Bool {
@@ -715,9 +718,13 @@ final class MediaSession {
     func seek(to position: Duration) -> Bool {
         guard canSeek else { return false }
 
+        let previousRequest = timeline.pending?.id
         requestSeek(to: position)
 
         if let coordinator {
+            if let request = timeline.pending, request.id != previousRequest {
+                requestedSeekID = request.id
+            }
             coordinator.mediaSession(self, didRequestSeekTo: seconds)
         } else {
             scheduleSeek()
@@ -732,6 +739,7 @@ final class MediaSession {
         guard canSeek else { return false }
 
         requestSeek(to: position, isForced: true)
+        requestedSeekID = nil
         scheduleSeek(delay: .zero)
 
         return true
@@ -739,6 +747,11 @@ final class MediaSession {
 
     /// The coordinator did not act on a requested seek.
     func cancelRequestedSeek() {
+        guard let requestedSeekID else { return }
+
+        self.requestedSeekID = nil
+        guard timeline.pending?.id == requestedSeekID else { return }
+
         timeline.cancelRequest()
         publishTimeline()
     }
@@ -773,7 +786,7 @@ final class MediaSession {
                 return
             }
 
-            guard let self, let request = timeline.beginSeek() else { return }
+            guard let self, hasExecutableSeek, let request = timeline.beginSeek() else { return }
             guard canSeek else {
                 playerDidCompleteSeek(request, position: nil, from: player)
                 return
@@ -812,9 +825,15 @@ final class MediaSession {
 
         playbackEventSubject.send(.seekCompleted(request, position: position, hasPendingSeek: timeline.pending != nil))
 
-        if timeline.pending != nil {
+        if hasExecutableSeek {
             scheduleSeek()
         }
+    }
+
+    private var hasExecutableSeek: Bool {
+        guard let request = timeline.pending else { return false }
+
+        return request.id != requestedSeekID
     }
 
     private func publishTimeline() {

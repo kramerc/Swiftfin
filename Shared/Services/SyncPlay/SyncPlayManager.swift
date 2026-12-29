@@ -104,6 +104,9 @@ final class SyncPlayManager {
     private var isStoppingForGroup = false
     @ObservationIgnored
     private var hasEnded = false
+    /// Whether this device reported buffering, and the group has not sent a command since.
+    @ObservationIgnored
+    private var isRecovering = false
     /// The server waits for this device to report that it is ready.
     @ObservationIgnored
     private var needsReady = false
@@ -120,6 +123,8 @@ final class SyncPlayManager {
     private var commandTask: AnyCancellable?
     @ObservationIgnored
     private var repeatedSeeks = 0
+    @ObservationIgnored
+    private var requestedSeek: Duration?
     @ObservationIgnored
     private var seekRequestTask: AnyCancellable?
     @ObservationIgnored
@@ -223,6 +228,8 @@ extension SyncPlayManager {
     }
 
     func createGroup(name: String) async throws {
+        // A pending request to leave would otherwise leave the new group.
+        await requestTask?.value
         let client = try connectedClient()
 
         isSharingCurrentItem = true
@@ -236,6 +243,7 @@ extension SyncPlayManager {
 
     func joinGroup(id: String) async throws {
         isSharingCurrentItem = false
+        await requestTask?.value
         try await connectedClient().send(Paths.syncPlayJoinGroup(.init(groupID: id)))
     }
 
@@ -373,11 +381,12 @@ extension SyncPlayManager {
 extension SyncPlayManager {
 
     /// Requests are sent in order, since a group handles a seek before and after a pause differently.
-    private func send(_ request: Request<Void>) {
-        guard let client = userSession?.client else { return }
+    @discardableResult
+    private func send(_ request: Request<Void>) -> Task<Void, Never>? {
+        guard let client = userSession?.client else { return nil }
 
         let previous = requestTask
-        requestTask = Task { [logger] in
+        let task = Task { [logger] in
             await previous?.value
 
             do {
@@ -386,6 +395,9 @@ extension SyncPlayManager {
                 logger.error("SyncPlay request failed", metadata: ["error": .string(error.localizedDescription)])
             }
         }
+        requestTask = task
+
+        return task
     }
 
     private func setIgnoresWait(_ ignoresWait: Bool) {
@@ -395,7 +407,10 @@ extension SyncPlayManager {
     /// - Returns: Whether the group will play the item.
     @discardableResult
     func play(_ intent: PlaybackIntent) -> Bool {
-        guard group != nil, let userSession, let itemID = intent.item.id, Self.canShare(intent.item) else { return false }
+        guard group != nil, let userSession, let itemID = intent.item.id else { return false }
+
+        // Shuffling starts from a series or folder, which resolves to its first video.
+        guard Self.canShare(intent.item) || intent.queue is ShuffleMediaPlayerQueue else { return false }
 
         let configuration = intent.configuration
         let start = max(.zero, configuration.startSeconds ?? ((intent.item.startSeconds ?? .zero) - configuration.resumeOffset))
@@ -407,20 +422,22 @@ extension SyncPlayManager {
                 guard let self, group != nil, let playingItemID = itemIDs[safe: index] else { return }
 
                 requestedConfiguration = (playingItemID, configuration)
-                send(Paths.syncPlaySetNewQueue(.init(
+                await send(Paths.syncPlaySetNewQueue(.init(
                     playingItemPosition: index,
                     playingQueue: itemIDs,
                     startPositionTicks: start.ticks
-                )))
+                )))?.value
 
                 // The server does not answer when a member may not watch an item.
                 try await Task.sleep(for: Self.responseTimeout)
                 requestedConfiguration = nil
                 messages.send(L10n.syncPlayUnableToPlay)
+                queueRequestTask = nil
             } catch {
                 guard !Task.isCancelled else { return }
 
                 self?.messages.send(error.localizedDescription)
+                self?.queueRequestTask = nil
             }
         }
         .asAnyCancellable()
@@ -501,6 +518,8 @@ extension SyncPlayManager: MediaSessionCoordinator {
             }
 
             if !wasPlaying {
+                // Otherwise, the group would start at the old position first.
+                sendRequestedSeek()
                 send(Paths.syncPlayUnpause)
             } else if group?.state == .waiting {
                 // Playing right after a seek is part of the same action. Otherwise, start without the others.
@@ -518,6 +537,7 @@ extension SyncPlayManager: MediaSessionCoordinator {
         guard self.mediaSession === mediaSession else { return }
 
         seekRequestedAt = .now
+        requestedSeek = position
 
         // Repeated jumps become one seek of the group.
         seekRequestTask = Task { [weak self, weak mediaSession] in
@@ -525,7 +545,7 @@ extension SyncPlayManager: MediaSessionCoordinator {
                 try await Task.sleep(for: Self.seekDebounce)
                 guard let self else { return }
 
-                send(Paths.syncPlaySeek(.init(positionTicks: position.ticks)))
+                await sendRequestedSeek()?.value
 
                 try await Task.sleep(for: Self.responseTimeout)
                 mediaSession?.cancelRequestedSeek()
@@ -534,12 +554,27 @@ extension SyncPlayManager: MediaSessionCoordinator {
         .asAnyCancellable()
     }
 
+    @discardableResult
+    private func sendRequestedSeek() -> Task<Void, Never>? {
+        guard let position = requestedSeek else { return nil }
+
+        requestedSeek = nil
+
+        return send(Paths.syncPlaySeek(.init(positionTicks: position.ticks)))
+    }
+
+    private func cancelSeekRequest() {
+        requestedSeek = nil
+        seekRequestTask = nil
+    }
+
     func mediaSession(_ mediaSession: MediaSession, didRequestItem intent: PlaybackIntent) -> Bool {
         guard self.mediaSession === mediaSession, group != nil else { return false }
 
         if let playlistItemID = intent.item.playlistItemID,
            playQueue?.playlist?.contains(where: { $0.playlistItemID == playlistItemID }) == true {
-            guard playlistItemID != loadedPlaylistItemID else { return false }
+            // Loading the current item again would only restart it on this device.
+            guard playlistItemID != loadedPlaylistItemID else { return true }
 
             send(Paths.syncPlaySetPlaylistItem(.init(playlistItemID: playlistItemID)))
             return true
@@ -565,6 +600,8 @@ extension SyncPlayManager: MediaSessionCoordinator {
 
         let isLast = (playQueue?.playingItemIndex ?? 0) + 1 >= (playQueue?.playlist?.count ?? 0)
         if isLast, playQueue?.repeatMode ?? .repeatNone == .repeatNone {
+            // The server would keep the group playing after the end of the queue.
+            send(Paths.syncPlayStop)
             stopForGroup()
         } else {
             // Every member asks for the next item. The server ignores all but the first.
@@ -632,6 +669,17 @@ extension SyncPlayManager {
                 break
             }
 
+            // The server does not send a command to a member that caught up while playing.
+            // Reporting ready again returns the new timing of the group.
+            if state == .playing, isRecovering {
+                isRecovering = false
+
+                if hold == nil, mediaSession?.playbackRequestStatus == .playing {
+                    needsReady = true
+                    evaluateReadiness()
+                }
+            }
+
         case let .syncPlayUserJoinedUpdate(update):
             guard let name = update.data, let group, update.groupID == group.id else { return }
 
@@ -667,11 +715,17 @@ extension SyncPlayManager {
 
         switch update.reason {
         case .newPlaylist:
+            let isRequested = queueRequestTask != nil
             wantsPlaying = true
             queueRequestTask = nil
 
-            // Rejoining after losing the connection sends the same queue again.
-            if hold != nil, current.playlistItemID != previousPlaylistItemID {
+            // Rejoining after losing the connection sends the same queue again, maybe at another item.
+            let isSameQueue = previousPlaylistItemID.map { previous in
+                update.playlist?.contains { $0.playlistItemID == previous } == true
+            } ?? false
+
+            // An interruption lasts until this device plays again.
+            if isRequested || (hold != .interrupted && !isSameQueue) {
                 setHold(nil)
             }
 
@@ -745,7 +799,12 @@ extension SyncPlayManager {
                 let requested = requestedConfiguration
                 requestedConfiguration = nil
 
-                var configuration = requested?.itemID == queueItem.itemID ? requested?.configuration ?? .init() : .init()
+                var configuration = MediaPlaybackConfiguration()
+                if let requested, requested.itemID == queueItem.itemID {
+                    configuration = requested.configuration
+                } else if let mediaSession {
+                    configuration.requestedBitrate = mediaSession.playbackBitrate
+                }
                 configuration.startSeconds = expectedPosition(at: .now) ?? .zero
 
                 start(
@@ -758,6 +817,8 @@ extension SyncPlayManager {
 
                 logger.error("Unable to load the SyncPlay item", metadata: ["error": .string(error.localizedDescription)])
                 messages.send(L10n.syncPlayUnableToPlay)
+                // The previous item would keep playing without the group.
+                stopForGroup()
                 setHold(.failed)
             }
         }
@@ -862,8 +923,9 @@ extension SyncPlayManager {
     private func detach() {
         cancelCommand()
         needsReady = false
+        isRecovering = false
         stallTask = nil
-        seekRequestTask = nil
+        cancelSeekRequest()
         sessionObservations.removeAll()
         loadedPlaylistItemID = nil
         mediaSession?.cancelRequestedSeek()
@@ -916,6 +978,7 @@ extension SyncPlayManager {
             guard let self, let mediaSession = self.mediaSession, hold == nil, !Self.isReady(mediaSession) else { return }
 
             needsReady = true
+            isRecovering = true
             stopCorrecting()
             send(Paths.syncPlayBuffering(queueState(of: mediaSession)))
         }
@@ -958,6 +1021,7 @@ extension SyncPlayManager {
         }
 
         lastCommand = command
+        isRecovering = false
         corrector = .init()
 
         switch command.command {
@@ -965,6 +1029,7 @@ extension SyncPlayManager {
             wantsPlaying = true
 
         case .stop:
+            loadTask = nil
             // The server does not send the new state after stopping.
             wantsPlaying = false
             self.group?.state = .idle
@@ -995,7 +1060,7 @@ extension SyncPlayManager {
         }
 
         cancelCommand()
-        seekRequestTask = nil
+        cancelSeekRequest()
 
         let position = Duration.ticks(command.positionTicks ?? 0)
         let start = clock.localDate(from: when)
@@ -1005,7 +1070,8 @@ extension SyncPlayManager {
             return
         }
 
-        if command.command == .unpause {
+        // A member that already plays reaches the position by itself.
+        if command.command == .unpause, mediaSession.playbackRequestStatus == .paused {
             align(mediaSession, to: position)
         }
 
