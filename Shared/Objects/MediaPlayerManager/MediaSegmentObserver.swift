@@ -169,7 +169,8 @@ final class MediaSegmentObserver {
 
             activeSegment = ActiveSegment(
                 segment: segment,
-                action: configuration[segment.type],
+                // Skipping automatically would move everyone in a group, once for every member.
+                action: session.isCoordinated && configuration[segment.type] == .skip ? .ask : configuration[segment.type],
                 remainingDelay: TimeInterval(configuration.skipDelay)
             )
         }

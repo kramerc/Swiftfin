@@ -28,6 +28,8 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
     case playbackDestination
     #endif
     case subtitleOffset
+    /// Only shown while in a group, so it cannot be customized.
+    case syncPlay
 
     var displayTitle: String {
         switch self {
@@ -65,6 +67,8 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
         #endif
         case .subtitleOffset:
             L10n.subtitleOffset
+        case .syncPlay:
+            L10n.syncPlay
         }
     }
 
@@ -89,6 +93,7 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
         case .sleepTimer: "moon.zzz"
         case .subtitles: "captions.bubble.fill"
         case .subtitleOffset: "textformat.abc"
+        case .syncPlay: "person.2.fill"
         }
     }
 
@@ -129,6 +134,7 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
         case .sleepTimer: "moon.zzz"
         case .subtitles: "captions.bubble.fill"
         case .subtitleOffset: "textformat.abc"
+        case .syncPlay: "person.2.fill"
         }
     }
 
@@ -161,11 +167,11 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
 
     static var supportedCases: [Self] {
         #if os(iOS)
-        allCases.filter { $0 != .playbackDestination || Defaults[.Experimental.chromecast] }
+        allCases.filter { $0 != .syncPlay && ($0 != .playbackDestination || Defaults[.Experimental.chromecast]) }
         #elseif os(tvOS)
-        allCases.filter { $0 != .pictureInPicture }
+        allCases.filter { $0 != .syncPlay && $0 != .pictureInPicture }
         #else
-        allCases
+        allCases.filter { $0 != .syncPlay }
         #endif
     }
 

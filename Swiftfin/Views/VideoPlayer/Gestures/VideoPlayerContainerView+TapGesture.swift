@@ -250,7 +250,8 @@ extension VideoPlayer.UIContainerViewController {
 
             switch state {
             case .began:
-                guard viewState.mediaSession?.canControlPlayback == true else { return }
+                guard viewState.mediaSession?.canControlPlayback == true,
+                      viewState.mediaSession?.isCoordinated == false else { return }
 
                 viewState.originalPlaybackRate = viewState.mediaSession?.rate
 

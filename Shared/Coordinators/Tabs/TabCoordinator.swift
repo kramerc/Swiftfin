@@ -50,6 +50,14 @@ final class TabCoordinator: ObservableObject {
     func route(to route: NavigationRoute) async {
         guard let tab = tabs.first(where: { $0.item.id == selectedTabID }) else { return }
 
+        #if os(iOS)
+        // The player cannot be presented over a sheet, such as the settings.
+        if case .fullscreen = route.transitionStyle, tab.coordinator.presentedSheet != nil {
+            tab.coordinator.presentedSheet = nil
+            try? await Task.sleep(for: .milliseconds(600))
+        }
+        #endif
+
         tab.coordinator.push(route)
     }
 }

@@ -72,9 +72,13 @@ final class UserSession {
     lazy var serverSocketManager = ServerSocketManager()
 
     @MainActor
+    private(set) lazy var syncPlayManager = SyncPlayManager()
+
+    @MainActor
     private lazy var services: [any UserSessionService] = [
         serverConnectionManager,
         serverSocketManager,
+        syncPlayManager,
     ]
 
     init(

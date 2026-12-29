@@ -21,6 +21,9 @@ struct PlayMediaAction {
     func callAsFunction(intent: PlaybackIntent) {
         guard let userSession = Container.shared.currentUserSession() else { return }
 
+        // The player is presented once the group starts the item.
+        guard !userSession.syncPlayManager.play(intent) else { return }
+
         let session = Container.shared.mediaPlayerManager().play(
             intent: intent,
             userSession: userSession

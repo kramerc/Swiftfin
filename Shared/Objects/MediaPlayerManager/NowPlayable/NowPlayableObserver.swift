@@ -119,7 +119,7 @@ final class NowPlayableObserver: MediaSessionObserver {
                     mediaSession?.playbackRequestStatus,
                     mediaSession?.playbackState,
                     mediaSession?.isSeeking,
-                    mediaSession?.rate
+                    mediaSession?.effectiveRate
                 )
             }
 
@@ -198,7 +198,7 @@ final class NowPlayableObserver: MediaSessionObserver {
                 guard self?.ownsAudioSession == true, reason == .oldDeviceUnavailable else { return }
 
                 self?.playbackRequestStateBeforeInterruption = .paused
-                self?.mediaSession?.setPlaybackRequestStatus(status: .paused)
+                self?.mediaSession?.setPlaybackRequestStatus(status: .paused, origin: .system)
             }
             .store(in: &cancellables)
 
@@ -433,6 +433,7 @@ final class NowPlayableObserver: MediaSessionObserver {
             guard rate.isFinite,
                   rate > 0,
                   !mediaSession.item.isLiveStream,
+                  !mediaSession.isCoordinated,
                   let supported = supportedRates.first(where: { abs($0 - rate) < 0.0001 }) else { return .commandFailed }
 
             mediaSession.rate = supported
@@ -489,7 +490,7 @@ final class NowPlayableObserver: MediaSessionObserver {
         switch type {
         case .began:
             playbackRequestStateBeforeInterruption = mediaSession?.playbackRequestStatus ?? .paused
-            mediaSession?.setPlaybackRequestStatus(status: .paused)
+            mediaSession?.setPlaybackRequestStatus(status: .paused, origin: .system)
 
         case .ended:
             let previous = playbackRequestStateBeforeInterruption
@@ -499,7 +500,7 @@ final class NowPlayableObserver: MediaSessionObserver {
 
             do {
                 try startSession()
-                mediaSession?.setPlaybackRequestStatus(status: .playing)
+                mediaSession?.setPlaybackRequestStatus(status: .playing, origin: .system)
             } catch {
                 logger.error("Unable to reactivate audio session: \(error.localizedDescription)")
             }

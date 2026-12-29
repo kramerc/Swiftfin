@@ -80,6 +80,9 @@ struct VideoPlayer: View {
 
             viewState.toastProxy.present(message, systemName: "exclamationmark.triangle")
         }
+        .onReceive(mediaSession.userSession.syncPlayManager.messages) { message in
+            viewState.toastProxy.present(message, systemName: "person.2.fill")
+        }
         .onReceive(mediaSession.playbackItem?.didSkipMediaSegment ?? .init()) { type in
             viewState.toastProxy.present(L10n.skippedSegment(type.displayTitle), systemName: "forward.end.fill")
         }

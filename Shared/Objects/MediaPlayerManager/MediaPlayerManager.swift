@@ -42,7 +42,7 @@ final class MediaPlayerManager {
     private(set) lazy var sleepTimer = DeadlineTimer { [weak self] in
         switch Defaults[.VideoPlayer.sleepTimerAction] {
         case .pause:
-            self?.currentSession?.setPlaybackRequestStatus(status: .paused)
+            self?.currentSession?.setPlaybackRequestStatus(status: .paused, origin: .system)
         case .stop:
             self?.stop()
         }

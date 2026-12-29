@@ -38,7 +38,7 @@ final class MediaPlaybackTransitions {
         let provider = mediaSession.player as? MediaPlayerPictureInPictureProviding
         guard provider?.isPiPActive != true else { return }
         guard let provider, provider.allowsAutomaticPiP || provider.isPiPTransitioning else {
-            mediaSession.setPlaybackRequestStatus(status: .paused)
+            mediaSession.setPlaybackRequestStatus(status: .paused, origin: .system)
             return
         }
 
@@ -58,7 +58,7 @@ final class MediaPlaybackTransitions {
 
             guard !Task.isCancelled else { return }
 
-            mediaSession?.setPlaybackRequestStatus(status: .paused)
+            mediaSession?.setPlaybackRequestStatus(status: .paused, origin: .system)
         }
         .asAnyCancellable()
     }

@@ -42,11 +42,16 @@ struct PlaybackTimeline {
         observed = max(.zero, position)
     }
 
-    mutating func requestSeek(to position: Duration, duration: Duration?) {
+    mutating func requestSeek(to position: Duration, duration: Duration?, isForced: Bool = false) {
         let target = max(.zero, duration.map { min(position, $0) } ?? position)
-        guard target != displayed else { return }
+        guard target != displayed || (isForced && pending == nil) else { return }
 
         pending = Seek(target: target)
+    }
+
+    /// Drops the queued target. A seek that is already running still completes.
+    mutating func cancelRequest() {
+        pending = inFlight
     }
 
     mutating func beginSeek() -> Seek? {
